@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
+		<title>高德旅游图demo（开发团队：杭州飞程科技）</title>
+		<style>
+			* {
+				margin: 0;
+				padding: 0;
+				box-sizing: border-box;
+			}
+			
+			body, html {
+				width: 100%;
+				height: 100%;
+				font-family: "Microsoft YaHei", sans-serif;
+				overflow: hidden;
+			}
+
+			#mapDiv {
+				width: 100%;
+				height: 100vh;
+				position: relative;
+			}
+
+			.lyimg {
+				width: 100px;
+				height: 100px;
+				object-fit: cover;
+				border: 2px solid #2a80ca;
+				position: relative;
+				z-index: 98;
+			}
+
+			.image-overlay {
+				position: relative;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: center;
+			}
+
+			.image-container {
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				position: relative;
+			}
+
+			.toolbar {
+				position: fixed;
+				bottom: 10px;
+				left: 50%;
+				transform: translateX(-50%);
+				background-color: rgba(51, 51, 51, 0.9);
+				color: white;
+				padding: 10px 20px;
+				border-radius: 20px;
+				display: flex;
+				gap: 10px;
+				z-index: 9999;
+			}
+
+			.toolbar button {
+				background-color: #555;
+				color: #fff;
+				border: none;
+				padding: 8px 15px;
+				border-radius: 4px;
+				cursor: pointer;
+				font-size: 14px;
+				transition: background-color 0.3s;
+			}
+
+			.toolbar button:hover {
+				background-color: #666;
+			}
+		</style>
+		
+		<!-- 高德地图API -->
+		<script type="text/javascript" src="https://webapi.amap.com/maps?v=2.0&key=6d2b0406d0a5ebe1412f4c857588881b"></script>
+	</head>
+
+	<body>
+		<div id="mapDiv"></div>
+		
+
+		<script>
+			var map;
+			var markers = [];
+			var infoWindow;
+			var overlays = [];
+
+			function initMap() {
+				// 初始化地图
+				map = new AMap.Map("mapDiv", {
+					zoom: 5,
+					center: [103.829382, 37.28528],
+					viewMode: '2D',
+					resizeEnable: true,
+					zoomEnable: true,
+					dragEnable: true
+				});
+
+				// 创建信息窗口
+				infoWindow = new AMap.InfoWindow({
+					offset: new AMap.Pixel(0, -30),
+					autoMove: true,
+					closeWhenClickMap: true
+				});
+
+				// 添加标记点
+				addMarkers();
+				
+				// 添加地图控件
+				map.addControl(new AMap.Scale());
+				map.addControl(new AMap.ToolBar());
+			}
+
+			function addMarkers() {
+				var pointList = [
+					{lon: 94.811359, lat: 40.053939, id: 1, name: "敦煌", img: "./inc/img/_y_dunhuang.jpg"},
+					{lon: 104.120455, lat: 30.753089, id: 2, name: "四川", img: "./inc/img/_y_sichuan.jpg"},
+					{lon: 110.179875, lat: 25.245883, id: 3, name: "桂林", img: "./inc/img/_y_guilin.jpg"},
+					{lon: 110.077882, lat: 34.50238, id: 4, name: "华山", img: "./inc/img/_y_huasan.jpg"},
+					{lon: 100.2316, lat: 26.86117, id: 5, name: "丽江", img: "./inc/img/_y_lijia.jpg"},
+					{lon: 118.425208, lat: 29.787318, id: 6, name: "千岛湖", img: "./inc/img/_y_qiandaohu.jpg"},
+					{lon: 91.124372, lat: 29.660596, id: 7, name: "西藏", img: "./inc/img/_y_xizang.jpg"},
+					{lon: 120.12647, lat: 30.22947, id: 8, name: "西湖", img: "./inc/img/_y_xihu.jpg"},
+					{lon: 117.205216, lat: 39.09379, id: 9, name: "天津", img: "./inc/img/_y_tianjin.jpg"},
+					{lon: 109.517985, lat: 18.2669, id: 10, name: "三亚", img: "./inc/img/_y_sanya.jpg"},
+				];
+
+				pointList.forEach(function(item) {
+					// 创建标记点（箭头图标）
+					var marker = new AMap.Marker({
+						position: [item.lon, item.lat],
+						map: map,
+						anchor: 'bottom-center',
+						zIndex: 100,
+						extData: item,
+						icon: new AMap.Icon({
+							image: './inc/img/marker-icon.png', // 箭头图标
+							size: new AMap.Size(25, 41), // 图标大小
+							imageSize: new AMap.Size(25, 41)
+						})
+					});
+
+					// 创建图片覆盖物（旅游图片）- 往下移动，覆盖箭头顶部
+					var imageOverlay = new AMap.Marker({
+						position: [item.lon, item.lat],
+						content: createImageContent(item),
+						offset: new AMap.Pixel(-50, -118), // 向下移动，覆盖箭头顶部
+						map: map,
+						zIndex: 199 // 图片在箭头下方
+					});
+
+					// 创建信息窗口内容
+					var infoContent = createInfoContent(item);
+
+					// 为所有覆盖物添加点击事件
+					[marker, imageOverlay].forEach(function(overlay) {
+						overlay.on('click', function(e) {
+							infoWindow.setContent(infoContent);
+							infoWindow.open(map, marker.getPosition());
+						});
+					});
+
+					// 保存引用
+					markers.push(marker);
+					overlays.push(imageOverlay);
+				});
+			}
+
+			function createImageContent(item) {
+				var div = document.createElement('div');
+				div.className = 'image-container';
+				div.innerHTML = `
+					<img class="lyimg" src="${item.img}" alt="${item.name}" 
+						onerror="this.src='https://via.placeholder.com/100x100/2a81cb/ffffff?text=${item.name}'">
+				`;
+				return div;
+			}
+
+			function createInfoContent(item) {
+				var div = document.createElement('div');
+				div.innerHTML = `
+					<div style="padding: 10px; min-width: 120px; text-align: center;">
+						<h4 style="margin: 0 0 10px 0; color: #2a81cb;">${item.name}</h4>
+						<img src="${item.img}" alt="${item.name}" 
+							style="width: 100px; height: 100px; object-fit: cover; border-radius: 4px; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.3);"
+							onerror="this.src='https://via.placeholder.com/100x100/2a81cb/ffffff?text=${item.name}'">
+					</div>
+				`;
+				return div;
+			}
+
+			// 复位地图
+			function resetMap() {
+				map.setCenter([103.829382, 37.28528]);
+				map.setZoom(5);
+				infoWindow.close();
+			}
+
+			// 全图显示
+			function allMap() {
+				map.setCenter([103.17081, 40.256917]);
+				map.setZoom(3);
+				infoWindow.close();
+			}
+
+			// 页面加载完成后初始化地图
+			window.onload = function() {
+				initMap();
+				
+				// 绑定按钮事件
+				document.getElementById('reset-btn').addEventListener('click', resetMap);
+				document.getElementById('locate-btn').addEventListener('click', allMap);
+			};
+		</script>
+	</body>
+</html>
